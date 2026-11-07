@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Position, VehicleId } from "@/lib/domain";
 import type { PickupSelection, RoadRoute } from "@/lib/pickups";
-import { advanceArrival, arrivalKey, scheduleArrivalReload, type ArrivalState } from "@/lib/pickup-arrival";
+import { advanceArrival, arrivalKey, pickupArrivalNotice, scheduleArrivalReload, type ArrivalState } from "@/lib/pickup-arrival";
 
 export function usePickupArrival(input: {
   vehicleId: VehicleId; selection: PickupSelection | null; position: Position | null;
@@ -39,5 +39,8 @@ export function usePickupArrival(input: {
       },
     });
   }, [reloadAt, key]);
-  return { arrived: reloadAt !== null, reloading: reloadAt !== null && fadingKey === key };
+  const inbound = state.key === key && (state.kind === "tracking-mrt" || state.kind === "confirming-mrt") && state.approach.kind === "inbound";
+  return { arrived: reloadAt !== null, reloading: reloadAt !== null && fadingKey === key,
+    arrivalPending: selection?.stopId === "tha-phra" && !inbound,
+    arrivalNotice: pickupArrivalNotice({ state: state.key === key ? state : { key, kind: "watching" }, selection, position, now, demo }) };
 }

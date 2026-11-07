@@ -170,8 +170,8 @@ export function ResidentTracker({ demo, usb = false }: { demo: boolean; usb?: bo
         <div className="eta-heading">
           <div className="eta-value" role="status">
             {pickup.arrived ? <span className="eta-number eta-arrived">รถมาถึงแล้ว</span> : pickup.routeLoading ? <span className="eta-skeleton eta-skeleton-number" aria-label="กำลังอัพเดตเวลาถึง" /> :
-              pickup.estimate?.kind === "estimated" ? <span className="eta-number">{pickup.estimate.remainingMinutes <= 2 ? "รถใกล้จะถึงแล้ว" : `ประมาณ ${pickup.estimate.remainingMinutes} นาที`}</span> :
-              <span>{!position ? "ยังไม่ได้เชื่อมต่อระบบพิกัด" : pickup.routeStatus || "ยังไม่มีเวลาถึงโดยประมาณ"}</span>}
+              pickup.estimate?.kind === "estimated" ? <span className="eta-number">{pickup.estimate.remainingMinutes <= 2 ? pickup.arrivalPending ? "ยังยืนยันการมาถึงฝั่งขากลับไม่ได้" : "รถใกล้จะถึงแล้ว" : `ประมาณ ${pickup.estimate.remainingMinutes} นาที`}</span> :
+              <span>{!position ? "ยังไม่ได้เชื่อมต่อระบบพิกัด" : pickup.arrivalNotice ?? (pickup.routeStatus || "ยังไม่มีเวลาถึงโดยประมาณ")}</span>}
           </div>
           {pickup.canRefreshRoute && <button className="refresh-route" aria-label="อัพเดตเส้นทาง" title="อัพเดตเส้นทาง" disabled={pickup.routeLoading} onClick={pickup.refreshRoute}>
             <svg width="16" height="16" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M9 5.6A12 12 0 0 1 28 16h4l-7 12-7-12h6A8 8 0 0 0 11.3 9.1Z" /><path d="M9 5.6A12 12 0 0 1 28 16h4l-7 12-7-12h6A8 8 0 0 0 11.3 9.1Z" transform="rotate(180 16 16)" /></svg>
@@ -180,7 +180,8 @@ export function ResidentTracker({ demo, usb = false }: { demo: boolean; usb?: bo
         {pickup.arrived ? <span className="arrival-placeholder" aria-hidden="true">ห่างออกไป 0.0 กม. จากจุดที่คุณเลือก</span> : pickup.routeLoading ? <span className="eta-skeleton eta-skeleton-distance" aria-hidden="true" /> :
           !pickup.arrived && pickup.estimate?.kind === "estimated" && <span>{pickup.estimate.distanceMeters === null ? "กดรีเฟรชเพื่อประเมินระยะทางใหม่" : <>ห่างออกไป {(pickup.estimate.distanceMeters / 1000).toFixed(1)} กม. จากจุดที่คุณเลือก</>}</span>}
         {pickup.arrived ? <small className="arrival-placeholder" aria-hidden="true">ระยะทางจาก GPS บนเส้นทางที่บันทึกไว้ เวลานับถอยหลังจากการอัพเดตล่าสุด</small> : pickup.routeLoading ? <span className="eta-skeleton eta-skeleton-description" aria-hidden="true" /> :
-          pickup.estimate?.kind === "estimated" && <small>ระยะทางจาก GPS บนเส้นทางที่บันทึกไว้ เวลานับถอยหลังจากการอัพเดตล่าสุด</small>}
+          pickup.estimate?.kind === "estimated" && <small>{pickup.arrivalNotice ?? "ระยะทางจาก GPS บนเส้นทางที่บันทึกไว้ เวลานับถอยหลังจากการอัพเดตล่าสุด"}</small>}
+        {!pickup.arrived && pickup.arrivalNotice && pickup.estimate?.kind !== "estimated" && <small role="status">{pickup.arrivalNotice}</small>}
         {!pickup.arrived && !pickup.routeLoading && pickup.estimate?.kind === "estimated" && pickup.routeNotice && <small role="status">{pickup.routeNotice}</small>}
       </div> : null}
       {pickup.locationMessage && <p role="status">{pickup.locationMessage}</p>}
