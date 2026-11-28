@@ -59,7 +59,7 @@ export function demoState({ scenario, vehicleId, stopId, selection, now, select,
     mapPreview: scenario === "map-loading" ? "loading" : scenario === "map-error" ? "error" : scenario === "tile-error" ? "tiles" : "normal",
     pickup: {
       selected, selection, select, locate, refreshRoute, locating: scenario === "searching",
-      arrived, reloading: false, silentSince: selected && silent ? captured : null, route: selected && !waiting && !failure && scenario !== "loading" ? route : null,
+      arrived, reloading: false, silentSince: selected && silent ? captured : null, refreshSignal: refreshRoute, checkingSignal: false, route: selected && !waiting && !failure && scenario !== "loading" ? route : null,
       estimate: selected && !waiting && !failure && !routeLoading ? { kind: "estimated", remainingMinutes: near ? 1 : 8, distanceMeters: scenario === "distance-unavailable" ? null : near ? 20 : 1700 } : null,
       routeLoading, routeRefreshing: scenario === "refreshing", canRefreshRoute: Boolean(selected && !waiting && !arrived && (!routeLoading || scenario === "refreshing")),
       routeStatus: waiting ? "รอตำแหน่งรถที่ชัดเจนและเป็นปัจจุบัน" : routeErrors[scenario] ?? "กำลังหาเส้นทาง...",

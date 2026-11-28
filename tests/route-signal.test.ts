@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Position } from "../src/lib/domain";
-import { advanceRouteSignal, routeSignalGap, usableRoutePosition, vehicleSilentSince, type RouteSignal } from "../src/lib/route-signal";
+import { advanceRouteSignal, routeSignalGap, usableRoutePosition, vehicleSilentSince, nextSilentLatch, type RouteSignal } from "../src/lib/route-signal";
 
 const now = Date.parse("2026-11-08T00:00:00Z");
 const vehicle = "SHUTTLE-01";
@@ -87,15 +87,27 @@ test("a fresh fix after an unobserved outage restarts recovery", () => {
   assert.deepEqual(advance(state, 33), { vehicleId: vehicle, kind: "ready", lastCapturedAt: now + 33000 });
 });
 
-test("vehicle is silent only after 15 seconds without a fix and 3 seconds of visible page", () => {
+test("vehicle is silent only after 10 seconds without a fix and 3 seconds of visible page", () => {
   const last = fix(0);
   const visible = now - 60_000;
-  assert.equal(vehicleSilentSince(last, vehicle, now + 15_000, visible), null);
-  assert.equal(vehicleSilentSince(last, vehicle, now + 15_001, visible), last.captured_at);
+  assert.equal(vehicleSilentSince(last, vehicle, now + 10_000, visible), null);
+  assert.equal(vehicleSilentSince(last, vehicle, now + 10_001, visible), last.captured_at);
   assert.equal(vehicleSilentSince(last, vehicle, now + 3_600_000, now + 3_600_000 - 2_999), null);
   assert.equal(vehicleSilentSince(last, vehicle, now + 3_600_000, now + 3_600_000 - 3_000), last.captured_at);
   assert.equal(vehicleSilentSince(fix(0, { received_at: new Date(now + 3_600_000).toISOString() }), vehicle, now + 3_600_000, visible), last.captured_at);
   assert.equal(vehicleSilentSince(last, "SHUTTLE-02", now + 60_000, visible), null);
   assert.equal(vehicleSilentSince(null, vehicle, now + 60_000, visible), null);
   assert.equal(vehicleSilentSince(fix(120), vehicle, now + 60_000, visible), null);
+});
+
+test("silent state stays latched through tab returns and reconnects until a fresh fix arrives", () => {
+  const seen = "2026-11-08T00:00:00.000Z";
+  const latched = nextSilentLatch(null, vehicle, seen, false);
+  assert.deepEqual(latched, { vehicleId: vehicle, lastSeenAt: seen });
+  assert.equal(nextSilentLatch(latched, vehicle, seen, false), latched);
+  assert.equal(nextSilentLatch(latched, vehicle, null, false), latched);
+  assert.equal(nextSilentLatch(latched, vehicle, null, true), null);
+  assert.equal(nextSilentLatch(latched, "SHUTTLE-02", null, false), null);
+  assert.deepEqual(nextSilentLatch(latched, vehicle, "2026-11-08T00:05:00.000Z", false), { vehicleId: vehicle, lastSeenAt: "2026-11-08T00:05:00.000Z" });
+  assert.equal(nextSilentLatch(null, vehicle, null, false), null);
 });

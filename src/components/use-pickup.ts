@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { PICKUP_STOPS, nearestPickup, routeResponseSchema, type PickupSelection, type PickupStopId } from "@/lib/pickups";
-import { type Position, type VehicleId } from "@/lib/domain";
-import { advanceRouteSignal, routeSignalGap, usableRoutePosition, vehicleSilentSince, type RouteSignal } from "@/lib/route-signal";
+import { freshness, type Position, type VehicleId } from "@/lib/domain";
+import { advanceRouteSignal, routeSignalGap, usableRoutePosition, vehicleSilentSince, nextSilentLatch, type RouteSignal, type SilentLatch } from "@/lib/route-signal";
 import { PickupRouteCache, RouteUnavailableError } from "@/lib/pickup-route-cache";
 import { estimateRemainingRoute } from "@/lib/route-estimate";
 import { usePickupArrival } from "./use-pickup-arrival";
@@ -12,11 +12,15 @@ import { requestResidentLocation, type ResidentLocation } from "@/lib/resident-l
 type LocationState = { kind: "idle" | "searching" | "denied" | "unavailable" } | ResidentLocation;
 
 
-export function usePickup({ position, vehicleId, now, demo }: { position: Position | null; vehicleId: VehicleId; now: number; demo: boolean }) {
+export function usePickup({ position, vehicleId, now, demo, reloadPosition }: {
+  position: Position | null; vehicleId: VehicleId; now: number; demo: boolean; reloadPosition?: () => Promise<void>;
+}) {
   const [enabled, setEnabled] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [visible, setVisible] = useState(true);
   const [visibleSince, setVisibleSince] = useState(() => Date.now());
+  const [silentLatch, setSilentLatch] = useState<SilentLatch>(null);
+  const [checkingSignal, setCheckingSignal] = useState(false);
   const [location, setLocation] = useState<LocationState>({ kind: "idle" });
   const [selection, setSelection] = useState<PickupSelection | null>(null);
   const locationRequest = useRef(0);
@@ -125,8 +129,20 @@ export function usePickup({ position, vehicleId, now, demo }: { position: Positi
   let locationMessage: string | null = null;
   if (location.kind === "denied") locationMessage = "ยังไม่ได้อนุญาตตำแหน่ง เลือกจุดขึ้นรถเองได้";
   else if (location.kind === "unavailable") locationMessage = "หาตำแหน่งไม่ได้ ลองใหม่หรือเลือกจุดขึ้นรถเอง";
-  const silentSince = stopId && !demo && !arrival.arrived ? vehicleSilentSince(position, vehicleId, now, visibleSince) : null;
+  const silentNow = demo ? null : vehicleSilentSince(position, vehicleId, now, visibleSince);
+  const fresh = Boolean(position && position.vehicle_id === vehicleId && freshness(position, now).kind === "live");
+  useEffect(() => { setSilentLatch(previous => nextSilentLatch(previous, vehicleId, silentNow, fresh)); }, [vehicleId, silentNow, fresh]);
+  const latched = nextSilentLatch(silentLatch, vehicleId, silentNow, fresh)?.lastSeenAt ?? null;
+  const silentSince = stopId && !demo && !arrival.arrived ? latched : null;
+  const refreshSignal = () => {
+    if (checkingSignal || !reloadPosition) return;
+    setCheckingSignal(true);
+    const started = Date.now();
+    void reloadPosition().catch(() => undefined).finally(() => {
+      window.setTimeout(() => setCheckingSignal(false), Math.max(0, 900 - (Date.now() - started)));
+    });
+  };
   const routeLoading = Boolean(stopId && !demo && !arrival.arrived && !silentSince && (!stable || !entry || entry.kind === "loading"));
   const routeRefreshing = routeLoading && stable && entry?.kind === "loading" && entry.trigger === "manual";
-  return { ...arrival, silentSince, selected, selection, select, locate, locating: location.kind === "searching", locationMessage, route, estimate, routeStatus, refreshRoute, routeNotice: route && entry?.kind === "error" ? entry.message : null, routeLoading, routeRefreshing, canRefreshRoute: stable && !demo && !arrival.arrived && (!routeLoading || routeRefreshing) };
+  return { ...arrival, silentSince, refreshSignal, checkingSignal, selected, selection, select, locate, locating: location.kind === "searching", locationMessage, route, estimate, routeStatus, refreshRoute, routeNotice: route && entry?.kind === "error" ? entry.message : null, routeLoading, routeRefreshing, canRefreshRoute: stable && !demo && !arrival.arrived && (!routeLoading || routeRefreshing) };
 }

@@ -42,3 +42,11 @@ export function vehicleSilentSince(position: Position | null, vehicleId: Vehicle
   const quality = freshness(position, now);
   return quality.kind === "stale" && quality.ageSeconds !== null && quality.ageSeconds * 1000 > VEHICLE_SILENT_AFTER_MS ? position.captured_at : null;
 }
+
+export type SilentLatch = { vehicleId: VehicleId; lastSeenAt: string } | null;
+
+export function nextSilentLatch(previous: SilentLatch, vehicleId: VehicleId, silentNow: string | null, fresh: boolean): SilentLatch {
+  if (silentNow) return previous?.vehicleId === vehicleId && previous.lastSeenAt === silentNow ? previous : { vehicleId, lastSeenAt: silentNow };
+  if (fresh || previous?.vehicleId !== vehicleId) return null;
+  return previous;
+}

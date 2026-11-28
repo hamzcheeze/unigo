@@ -16,6 +16,7 @@ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 const configured = Boolean(supabaseUrl && supabaseKey);
 const ETA_DESCRIPTION = "ประเมินจากสภาพการจราจรล่าสุด เวลาจริงอาจคลาดเคลื่อนได้";
+const REFRESH_ICON = <svg width="16" height="16" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M9 5.6A12 12 0 0 1 28 16h4l-7 12-7-12h6A8 8 0 0 0 11.3 9.1Z" /><path d="M9 5.6A12 12 0 0 1 28 16h4l-7 12-7-12h6A8 8 0 0 0 11.3 9.1Z" transform="rotate(180 16 16)" /></svg>;
 const BANGKOK_DAY = new Intl.DateTimeFormat("th-TH", { timeZone: "Asia/Bangkok", day: "numeric", month: "short" });
 const BANGKOK_TIME = new Intl.DateTimeFormat("th-TH", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit" });
 function lastSeen(iso: string, now: number) {
@@ -32,6 +33,11 @@ function usePosition(vehicleId: VehicleId, demo: boolean, usb: boolean, refresh:
   const [error, setError] = useState<string | null>(null);
   const [recovery, setRecovery] = useState(0);
   const generation = useRef(0);
+  const snapshot = useRef<((signal: AbortSignal) => Promise<void>) | null>(null);
+  const reload = useCallback(async () => {
+    if (snapshot.current) await snapshot.current(AbortSignal.timeout(3000));
+    else setRecovery(value => value + 1);
+  }, []);
 
   useEffect(() => {
     const currentGeneration = ++generation.current;
@@ -69,12 +75,14 @@ function usePosition(vehicleId: VehicleId, demo: boolean, usb: boolean, refresh:
       setPositions(previous => ({ ...previous, [parsed.data.vehicle_id]: mergePosition(previous[parsed.data.vehicle_id] ?? null, parsed.data) }));
       setError(null);
     };
-    const fetchSnapshot = async () => {
-      const result = await client.from("vehicle_positions").select("*");
+    const fetchSnapshot = async (signal?: AbortSignal) => {
+      const query = client.from("vehicle_positions").select("*");
+      const result = await (signal ? query.abortSignal(signal) : query);
       if (!active()) return;
       if (result.error) { setError("โหลดตำแหน่งล่าสุดไม่ได้ กรุณาลองเชื่อมต่อใหม่"); return; }
       for (const value of result.data ?? []) accept(value);
     };
+    snapshot.current = fetchSnapshot;
     const channel = client.channel("vehicles")
       .on("postgres_changes", { event: "*", schema: "public", table: "vehicle_positions" }, (payload) => {
         if (!active()) return;
@@ -103,12 +111,13 @@ function usePosition(vehicleId: VehicleId, demo: boolean, usb: boolean, refresh:
     window.addEventListener("online", onOnline); window.addEventListener("offline", onOffline);
     return () => {
       generation.current++;
+      snapshot.current = null;
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("online", onOnline); window.removeEventListener("offline", onOffline);
       void client.removeChannel(channel);
     };
   }, [demo, usb, refresh, recovery]);
-  return { position: positions[vehicleId] ?? null, connection, error };
+  return { position: positions[vehicleId] ?? null, connection, error, reload: demo || usb ? undefined : reload };
 }
 
 export function ResidentTracker({ demo, usb = false, initialDemoScenario = "initial" }: { demo: boolean; usb?: boolean; initialDemoScenario?: DemoScenario }) {
@@ -121,7 +130,7 @@ export function ResidentTracker({ demo, usb = false, initialDemoScenario = "init
   const vehicle = VEHICLES.find((item) => item.id === selectedId) ?? VEHICLES[0];
   const livePosition = usePosition(selectedId, demo, usb, refresh);
   useEffect(() => { setNow(Date.now()); const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
-  const livePickup = usePickup({ position: livePosition.position, vehicleId: selectedId, now: now || Date.now(), demo: demo || usb });
+  const livePickup = usePickup({ position: livePosition.position, vehicleId: selectedId, now: now || Date.now(), demo: demo || usb, reloadPosition: livePosition.reload });
   const demoSelection = useMemo<PickupSelection | null>(() => scenario === "initial" ? null : { stopId: demoStopId, source: "manual", revision: demoRevision }, [scenario, demoStopId, demoRevision]);
   const preview = demo ? demoState({ scenario, vehicleId: selectedId, stopId: demoStopId, selection: demoSelection, now: now || Date.now(),
     select: id => { setDemoStopId(id); setDemoRevision(value => value + 1); setScenario("estimated"); },
@@ -156,7 +165,9 @@ export function ResidentTracker({ demo, usb = false, initialDemoScenario = "init
         <button className="locate-pickup" disabled={pickup.locating} aria-busy={pickup.locating} onClick={pickup.locate}>จุดขึ้นรถใกล้ฉัน</button>
       </div>
       {pickup.selected && pickup.silentSince ? <div className="pickup-eta pickup-eta-silent">
-        <div className="eta-heading"><div className="eta-value" role="status"><span className="eta-number">ไม่มีสัญญาณ GPS</span></div></div>
+        <div className="eta-heading"><div className="eta-value" role="status"><span className="eta-number">ไม่มีสัญญาณ GPS</span></div>
+          <button className="refresh-route" aria-label="ลองโหลดตำแหน่งรถอีกครั้ง" title="ลองโหลดตำแหน่งรถอีกครั้ง" aria-busy={pickup.checkingSignal} disabled={pickup.checkingSignal} onClick={pickup.refreshSignal}>{REFRESH_ICON}</button>
+        </div>
         <span>รถอาจหยุดให้บริการ หรือสัญญาณขาดหาย</span>
         <small>ตำแหน่งล่าสุดเมื่อ {lastSeen(pickup.silentSince, now || Date.now())}</small>
       </div> : pickup.selected ? <div className="pickup-eta" aria-busy={pickup.routeLoading}>
@@ -167,7 +178,7 @@ export function ResidentTracker({ demo, usb = false, initialDemoScenario = "init
               <span>{pickup.routeStatus || "ยังไม่มีเวลาถึงโดยประมาณ"}</span>}
           </div>
           {pickup.canRefreshRoute && <button className="refresh-route" aria-label="อัพเดตเส้นทาง" title="อัพเดตเส้นทาง" aria-busy={pickup.routeRefreshing} disabled={pickup.routeLoading} onClick={pickup.refreshRoute}>
-            <svg width="16" height="16" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M9 5.6A12 12 0 0 1 28 16h4l-7 12-7-12h6A8 8 0 0 0 11.3 9.1Z" /><path d="M9 5.6A12 12 0 0 1 28 16h4l-7 12-7-12h6A8 8 0 0 0 11.3 9.1Z" transform="rotate(180 16 16)" /></svg>
+            {REFRESH_ICON}
           </button>}
         </div>
         {pickup.arrived ? null : pickup.routeLoading ? <span className="eta-skeleton eta-skeleton-distance" aria-hidden="true" /> :
