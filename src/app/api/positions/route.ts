@@ -1,13 +1,9 @@
-import { z } from "zod";
 import { incomingPositionSchema } from "../../../lib/domain";
 import { authorizeDriver, boundedJson, captureRejection, parseDriverTokens } from "../../../lib/ingestion";
+import { storePosition } from "../../../lib/store-position";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-const resultSchema = z.discriminatedUnion("accepted", [
-  z.object({ accepted: z.literal(true), revision: z.number().int().positive() }),
-  z.object({ accepted: z.literal(false), reason: z.string() }),
-]);
 function reply(body: unknown, status: number) {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 }
@@ -25,18 +21,8 @@ export async function POST(request: Request) {
   if (!authorizeDriver(request.headers.get("authorization"), position.vehicleId, tokens)) return reply({ error: "unauthorized" }, 401);
   const rejection = captureRejection(position);
   if (rejection) return reply({ error: rejection }, 422);
-  try {
-    const response = await fetch(`${url.replace(/\/$/, "")}/rest/v1/rpc/ingest_position`, {
-      method: "POST",
-      headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ p_position: position }),
-      cache: "no-store",
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!response.ok) return reply({ error: "storage_unavailable" }, 503);
-    const result = resultSchema.safeParse(await response.json());
-    if (!result.success) return reply({ error: "storage_unavailable" }, 503);
-    if (!result.data.accepted) return reply({ error: result.data.reason }, 409);
-    return reply({ accepted: true, revision: result.data.revision }, 200);
-  } catch { return reply({ error: "storage_unavailable" }, 503); }
+  const result = await storePosition(url, key, position);
+  if (!result) return reply({ error: "storage_unavailable" }, 503);
+  if (!result.accepted) return reply({ error: result.reason }, 409);
+  return reply({ accepted: true, revision: result.revision }, 200);
 }

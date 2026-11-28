@@ -26,6 +26,9 @@ export function captureRejection(position: IncomingPosition, nowMs = Date.now())
   return null;
 }
 export async function boundedJson(request: Request): Promise<unknown> {
+  return JSON.parse(await boundedText(request));
+}
+export async function boundedText(request: Request): Promise<string> {
   const reader = request.body?.getReader();
   if (!reader) throw new Error("invalid_body");
   const chunks: Uint8Array[] = [];
@@ -42,5 +45,5 @@ export async function boundedJson(request: Request): Promise<unknown> {
   const combined = new Uint8Array(bytes);
   let cursor = 0;
   for (const chunk of chunks) { combined.set(chunk, cursor); cursor += chunk.byteLength; }
-  return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(combined));
+  return new TextDecoder("utf-8", { fatal: true }).decode(combined);
 }
