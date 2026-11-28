@@ -33,3 +33,12 @@ export function advanceRouteSignal(state: RouteSignal, position: Position | null
   }
   return { ...state, lastCapturedAt: capturedAt, lastRevision: position.revision, fixes };
 }
+
+export const VEHICLE_SILENT_AFTER_MS = 10_000;
+export const SILENT_SETTLE_MS = 3_000;
+
+export function vehicleSilentSince(position: Position | null, vehicleId: VehicleId, now: number, visibleSince: number): string | null {
+  if (!position || position.vehicle_id !== vehicleId || now - visibleSince < SILENT_SETTLE_MS) return null;
+  const quality = freshness(position, now);
+  return quality.kind === "stale" && quality.ageSeconds !== null && quality.ageSeconds * 1000 > VEHICLE_SILENT_AFTER_MS ? position.captured_at : null;
+}

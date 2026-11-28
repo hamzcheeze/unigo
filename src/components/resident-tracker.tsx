@@ -16,6 +16,13 @@ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 const configured = Boolean(supabaseUrl && supabaseKey);
 const ETA_DESCRIPTION = "ประเมินจากสภาพการจราจรล่าสุด เวลาจริงอาจคลาดเคลื่อนได้";
+const BANGKOK_DAY = new Intl.DateTimeFormat("th-TH", { timeZone: "Asia/Bangkok", day: "numeric", month: "short" });
+const BANGKOK_TIME = new Intl.DateTimeFormat("th-TH", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit" });
+function lastSeen(iso: string, now: number) {
+  const at = new Date(iso);
+  const time = `${BANGKOK_TIME.format(at)} น.`;
+  return BANGKOK_DAY.format(at) === BANGKOK_DAY.format(new Date(now)) ? time : `${BANGKOK_DAY.format(at)} ${time}`;
+}
 
 const usbEventSchema = z.object({ position: positionSchema.nullable(), connected: z.boolean(), error: z.string().nullable() });
 
@@ -148,7 +155,11 @@ export function ResidentTracker({ demo, usb = false, initialDemoScenario = "init
         <div className="pickup-intro"><h2 id="pickup-heading">ขึ้นรถกลับคอนโด</h2>{!pickup.selected && <p>เลือกจุดขึ้นรถเพื่อดูเวลาถึงโดยประมาณ</p>}</div>
         <button className="locate-pickup" disabled={pickup.locating} aria-busy={pickup.locating} onClick={pickup.locate}>จุดขึ้นรถใกล้ฉัน</button>
       </div>
-      {pickup.selected ? <div className="pickup-eta" aria-busy={pickup.routeLoading}>
+      {pickup.selected && pickup.silentSince ? <div className="pickup-eta pickup-eta-silent">
+        <div className="eta-heading"><div className="eta-value" role="status"><span className="eta-number">ไม่มีสัญญาณ GPS</span></div></div>
+        <span>รถอาจหยุดให้บริการ หรือสัญญาณขาดหาย</span>
+        <small>ตำแหน่งล่าสุดเมื่อ {lastSeen(pickup.silentSince, now || Date.now())}</small>
+      </div> : pickup.selected ? <div className="pickup-eta" aria-busy={pickup.routeLoading}>
         <div className="eta-heading">
           <div className="eta-value" role="status">
             {pickup.arrived ? <span className="eta-number eta-arrived">รถมาถึงแล้ว</span> : pickup.routeLoading ? <span className="eta-skeleton eta-skeleton-number" aria-label="กำลังอัพเดตเวลาถึง" /> :

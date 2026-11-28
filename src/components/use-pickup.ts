@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { PICKUP_STOPS, nearestPickup, routeResponseSchema, type PickupSelection, type PickupStopId } from "@/lib/pickups";
 import { type Position, type VehicleId } from "@/lib/domain";
-import { advanceRouteSignal, routeSignalGap, usableRoutePosition, type RouteSignal } from "@/lib/route-signal";
+import { advanceRouteSignal, routeSignalGap, usableRoutePosition, vehicleSilentSince, type RouteSignal } from "@/lib/route-signal";
 import { PickupRouteCache, RouteUnavailableError } from "@/lib/pickup-route-cache";
 import { estimateRemainingRoute } from "@/lib/route-estimate";
 import { usePickupArrival } from "./use-pickup-arrival";
@@ -16,6 +16,7 @@ export function usePickup({ position, vehicleId, now, demo }: { position: Positi
   const [enabled, setEnabled] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [visible, setVisible] = useState(true);
+  const [visibleSince, setVisibleSince] = useState(() => Date.now());
   const [location, setLocation] = useState<LocationState>({ kind: "idle" });
   const [selection, setSelection] = useState<PickupSelection | null>(null);
   const locationRequest = useRef(0);
@@ -40,7 +41,11 @@ export function usePickup({ position, vehicleId, now, demo }: { position: Positi
     }); };
   }, [routeCache]);
   useEffect(() => {
-    const change = () => setVisible(document.visibilityState === "visible");
+    const change = () => {
+      const shown = document.visibilityState === "visible";
+      setVisible(shown);
+      if (shown) setVisibleSince(Date.now());
+    };
     change(); document.addEventListener("visibilitychange", change);
     return () => document.removeEventListener("visibilitychange", change);
   }, []);
@@ -120,7 +125,8 @@ export function usePickup({ position, vehicleId, now, demo }: { position: Positi
   let locationMessage: string | null = null;
   if (location.kind === "denied") locationMessage = "ยังไม่ได้อนุญาตตำแหน่ง เลือกจุดขึ้นรถเองได้";
   else if (location.kind === "unavailable") locationMessage = "หาตำแหน่งไม่ได้ ลองใหม่หรือเลือกจุดขึ้นรถเอง";
-  const routeLoading = Boolean(stopId && !demo && !arrival.arrived && (!stable || !entry || entry.kind === "loading"));
+  const silentSince = stopId && !demo && !arrival.arrived ? vehicleSilentSince(position, vehicleId, now, visibleSince) : null;
+  const routeLoading = Boolean(stopId && !demo && !arrival.arrived && !silentSince && (!stable || !entry || entry.kind === "loading"));
   const routeRefreshing = routeLoading && stable && entry?.kind === "loading" && entry.trigger === "manual";
-  return { ...arrival, selected, selection, select, locate, locating: location.kind === "searching", locationMessage, route, estimate, routeStatus, refreshRoute, routeNotice: route && entry?.kind === "error" ? entry.message : null, routeLoading, routeRefreshing, canRefreshRoute: stable && !demo && !arrival.arrived && (!routeLoading || routeRefreshing) };
+  return { ...arrival, silentSince, selected, selection, select, locate, locating: location.kind === "searching", locationMessage, route, estimate, routeStatus, refreshRoute, routeNotice: route && entry?.kind === "error" ? entry.message : null, routeLoading, routeRefreshing, canRefreshRoute: stable && !demo && !arrival.arrived && (!routeLoading || routeRefreshing) };
 }

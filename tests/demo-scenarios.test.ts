@@ -35,6 +35,14 @@ test("GPS and error previews show their observable fallback", () => {
   assert.equal(preview("map-error").mapPreview, "error");
 });
 
+test("silent vehicle preview replaces the skeleton with its last position time", () => {
+  const { pickup, position } = preview("vehicle-silent");
+  assert.equal(pickup.silentSince, new Date(now - 25 * 60_000).toISOString());
+  assert.equal(position?.captured_at, pickup.silentSince);
+  assert.deepEqual({ loading: pickup.routeLoading, button: pickup.canRefreshRoute, eta: pickup.estimate, route: pickup.route }, { loading: false, button: false, eta: null, route: null });
+  assert.equal(preview("stale-gps").pickup.silentSince, null);
+});
+
 test("automatic loading keeps the skeleton without a refresh action, while manual refresh spins", () => {
   for (const scenario of ["no-gps", "stale-gps", "inaccurate-gps", "waiting-tab", "loading"] satisfies DemoScenario[]) {
     const { pickup } = preview(scenario);

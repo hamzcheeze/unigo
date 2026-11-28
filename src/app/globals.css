@@ -124,6 +124,7 @@ button:disabled { cursor: default; opacity: .55; }
 }
 .pickup-heading h2, .pickup-eta .eta-number { font-size: 28px; font-weight: 600; line-height: 1.5; }
 .pickup-eta .eta-number { color: var(--action); }
+.pickup-eta-silent .eta-number { color: var(--muted); }
 @media (min-width: 381px) and (max-width: 500px) {
   .pickup-heading h2, .pickup-panel-selected .pickup-eta .eta-number { font-size: 22px; }
 }
