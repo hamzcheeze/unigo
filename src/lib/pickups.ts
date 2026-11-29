@@ -12,10 +12,15 @@ export type PickupStop = (typeof PICKUP_STOPS)[number];
 export type PickupSelection = { stopId: PickupStopId; source: "manual" | "nearest"; revision: number };
 
 export function nearestPickup(location: { latitude: number; longitude: number }): PickupStop {
-  return PICKUP_STOPS.reduce((nearest, stop) => distanceMeters(location, stop) < distanceMeters(location, nearest) ? stop : nearest);
+  return PICKUP_STOPS.reduce((nearest, stop) =>
+    distanceMeters(location, stop) < distanceMeters(location, nearest) ? stop : nearest,
+  );
 }
 export const routeResponseSchema = z.object({
-  points: z.array(z.tuple([z.number().finite().min(-90).max(90), z.number().finite().min(-180).max(180)])).min(2).max(20000),
+  points: z
+    .array(z.tuple([z.number().finite().min(-90).max(90), z.number().finite().min(-180).max(180)]))
+    .min(2)
+    .max(20000),
   durationSeconds: z.number().finite().nonnegative().max(86400),
   distanceMeters: z.number().finite().nonnegative().max(1000000),
   fetchedAt: z.iso.datetime(),

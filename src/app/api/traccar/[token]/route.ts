@@ -28,8 +28,9 @@ async function receive(request: Request, context: Context) {
   const vehicleId = token.length <= 256 ? vehicleForToken(token, tokens) : null;
   if (!vehicleId) return reply({ error: "unauthorized" }, 401);
   let fields;
-  try { fields = await readFields(request); }
-  catch (error) {
+  try {
+    fields = await readFields(request);
+  } catch (error) {
     const tooLarge = error instanceof Error && error.message === "body_too_large";
     return reply({ error: tooLarge ? "body_too_large" : "invalid_body" }, tooLarge ? 413 : 400);
   }

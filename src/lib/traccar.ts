@@ -36,7 +36,7 @@ function flag(value: unknown): boolean {
   return value === true || value === "true" || value === "1";
 }
 function record(value: unknown): Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : {};
+  return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 }
 
 export function fieldsFromParams(params: URLSearchParams): TraccarFields {
@@ -74,7 +74,8 @@ export function fieldsFromJson(body: unknown): TraccarFields {
 }
 
 export function parseTimestamp(value: unknown): number | null {
-  if (typeof value === "number") return Number.isFinite(value) && value > 0 ? Math.round(value < 2 ** 31 ? value * 1000 : value) : null;
+  if (typeof value === "number")
+    return Number.isFinite(value) && value > 0 ? Math.round(value < 2 ** 31 ? value * 1000 : value) : null;
   if (typeof value !== "string" || value.trim() === "") return null;
   const text = value.trim();
   if (/^\d+(\.\d+)?$/.test(text)) return parseTimestamp(Number(text));
@@ -92,8 +93,10 @@ export function traccarSessionId(vehicleId: VehicleId, capturedAtMs: number): st
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
 
-export function toIncomingPosition(fields: TraccarFields, vehicleId: VehicleId):
-  { position: IncomingPosition } | { error: string } {
+export function toIncomingPosition(
+  fields: TraccarFields,
+  vehicleId: VehicleId,
+): { position: IncomingPosition } | { error: string } {
   if (fields.deviceId?.trim() !== vehicleId) return { error: "device_mismatch" };
   if (!fields.valid) return { error: "invalid_fix" };
   const capturedAtMs = parseTimestamp(fields.timestamp);
@@ -102,18 +105,20 @@ export function toIncomingPosition(fields: TraccarFields, vehicleId: VehicleId):
   const speed = fields.speedMetersPerSecond;
   const bearing = fields.bearingDegrees;
   const accuracy = fields.accuracyMeters;
-  return { position: {
-    vehicleId,
-    sessionId: traccarSessionId(vehicleId, capturedAtMs),
-    sequence: capturedAtMs,
-    latitude: fields.latitude,
-    longitude: fields.longitude,
-    capturedAtMs,
-    elapsedRealtimeNanos: 0,
-    provider: "gps",
-    accuracyMeters: accuracy !== null && accuracy >= 0 ? accuracy : null,
-    speedMetersPerSecond: speed !== null && speed >= 0 && speed <= 200 ? speed : null,
-    bearingDegrees: bearing !== null && bearing >= 0 ? bearing % 360 : null,
-    mock: fields.mock,
-  } };
+  return {
+    position: {
+      vehicleId,
+      sessionId: traccarSessionId(vehicleId, capturedAtMs),
+      sequence: capturedAtMs,
+      latitude: fields.latitude,
+      longitude: fields.longitude,
+      capturedAtMs,
+      elapsedRealtimeNanos: 0,
+      provider: "gps",
+      accuracyMeters: accuracy !== null && accuracy >= 0 ? accuracy : null,
+      speedMetersPerSecond: speed !== null && speed >= 0 && speed <= 200 ? speed : null,
+      bearingDegrees: bearing !== null && bearing >= 0 ? bearing % 360 : null,
+      mock: fields.mock,
+    },
+  };
 }

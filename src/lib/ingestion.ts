@@ -2,15 +2,25 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import type { IncomingPosition, VehicleId } from "./domain";
 
-const tokenSchema = z.string().min(32).max(256).regex(/^[A-Za-z0-9_-]+$/);
-const configSchema = z.object({
-  "SHUTTLE-01": tokenSchema,
-  "SHUTTLE-02": tokenSchema,
-  "SHUTTLE-03": tokenSchema,
-}).refine((value) => new Set(Object.values(value)).size === 3, "Vehicle tokens must differ");
+const tokenSchema = z
+  .string()
+  .min(32)
+  .max(256)
+  .regex(/^[A-Za-z0-9_-]+$/);
+const configSchema = z
+  .object({
+    "SHUTTLE-01": tokenSchema,
+    "SHUTTLE-02": tokenSchema,
+    "SHUTTLE-03": tokenSchema,
+  })
+  .refine((value) => new Set(Object.values(value)).size === 3, "Vehicle tokens must differ");
 export function parseDriverTokens(raw: string | undefined) {
   if (!raw) return null;
-  try { return configSchema.parse(JSON.parse(raw)); } catch { return null; }
+  try {
+    return configSchema.parse(JSON.parse(raw));
+  } catch {
+    return null;
+  }
 }
 export type DriverTokens = NonNullable<ReturnType<typeof parseDriverTokens>>;
 export function authorizeDriver(header: string | null, vehicleId: VehicleId, tokens: DriverTokens): boolean {
@@ -38,12 +48,20 @@ export async function boundedText(request: Request): Promise<string> {
       const chunk = await reader.read();
       if (chunk.done) break;
       bytes += chunk.value.byteLength;
-      if (bytes > 8192) { await reader.cancel(); throw new Error("body_too_large"); }
+      if (bytes > 8192) {
+        await reader.cancel();
+        throw new Error("body_too_large");
+      }
       chunks.push(chunk.value);
     }
-  } finally { reader.releaseLock(); }
+  } finally {
+    reader.releaseLock();
+  }
   const combined = new Uint8Array(bytes);
   let cursor = 0;
-  for (const chunk of chunks) { combined.set(chunk, cursor); cursor += chunk.byteLength; }
+  for (const chunk of chunks) {
+    combined.set(chunk, cursor);
+    cursor += chunk.byteLength;
+  }
   return new TextDecoder("utf-8", { fatal: true }).decode(combined);
 }

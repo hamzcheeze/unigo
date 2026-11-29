@@ -10,13 +10,21 @@ export type PickupRouteEntry =
   | { kind: "error"; previousSnapshot: RouteSnapshot | null; message: string };
 
 export class RouteUnavailableError extends Error {
-  constructor() { super("ยังไม่พร้อมแสดงเส้นทางและเวลาถึง"); }
+  constructor() {
+    super("ยังไม่พร้อมแสดงเส้นทางและเวลาถึง");
+  }
 }
 
 function waitForRetry(signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
-    const cancel = () => { clearTimeout(timer); reject(new Error("หยุดการอัพเดตเส้นทางแล้ว")); };
-    const timer = setTimeout(() => { signal.removeEventListener("abort", cancel); resolve(); }, 30000);
+    const cancel = () => {
+      clearTimeout(timer);
+      reject(new Error("หยุดการอัพเดตเส้นทางแล้ว"));
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", cancel);
+      resolve();
+    }, 30000);
     if (signal.aborted) cancel();
     else signal.addEventListener("abort", cancel, { once: true });
   });
@@ -80,8 +88,7 @@ export class PickupRouteCache {
           const route = await this.loader(pair, controller.signal);
           if (controller.signal.aborted) throw new Error("หยุดการอัพเดตเส้นทางแล้ว");
           return route;
-        }
-        catch (error) {
+        } catch (error) {
           if (controller.signal.aborted) throw new Error("หยุดการอัพเดตเส้นทางแล้ว");
           if (!(error instanceof RouteUnavailableError) || retries >= 3) throw error;
           retries++;
@@ -89,19 +96,27 @@ export class PickupRouteCache {
         }
       }
     };
-    const request = Promise.resolve().then(load).then((route) => {
-      if (this.pending.get(key)?.controller !== controller) return;
-      if (route.vehicleId !== pair.vehicleId || route.stopId !== pair.stopId) {
-        throw new Error("ข้อมูลเส้นทางไม่ตรงกับรถหรือจุดขึ้นรถที่เลือก");
-      }
-      this.entries.set(key, { kind: "ready", snapshot: { route, receivedAt: this.clock() } });
-    }).catch((error: unknown) => {
-      if (this.pending.get(key)?.controller !== controller) return;
-      this.entries.set(key, { kind: "error", previousSnapshot, message: error instanceof Error ? error.message : "โหลดเส้นทางไม่ได้ กรุณาลองใหม่" });
-    }).finally(() => {
-      if (this.pending.get(key)?.controller === controller) this.pending.delete(key);
-      this.retryControllers.delete(controller);
-    });
+    const request = Promise.resolve()
+      .then(load)
+      .then((route) => {
+        if (this.pending.get(key)?.controller !== controller) return;
+        if (route.vehicleId !== pair.vehicleId || route.stopId !== pair.stopId) {
+          throw new Error("ข้อมูลเส้นทางไม่ตรงกับรถหรือจุดขึ้นรถที่เลือก");
+        }
+        this.entries.set(key, { kind: "ready", snapshot: { route, receivedAt: this.clock() } });
+      })
+      .catch((error: unknown) => {
+        if (this.pending.get(key)?.controller !== controller) return;
+        this.entries.set(key, {
+          kind: "error",
+          previousSnapshot,
+          message: error instanceof Error ? error.message : "โหลดเส้นทางไม่ได้ กรุณาลองใหม่",
+        });
+      })
+      .finally(() => {
+        if (this.pending.get(key)?.controller === controller) this.pending.delete(key);
+        this.retryControllers.delete(controller);
+      });
     this.pending.set(key, { promise: request, controller });
     return request;
   }
@@ -110,7 +125,7 @@ export class PickupRouteCache {
     const existing = this.pending.get(this.key(pair));
     if (existing) return existing.promise;
     const previous = this.get(pair);
-    const previousSnapshot = previous?.kind === "ready" ? previous.snapshot : previous?.previousSnapshot ?? null;
+    const previousSnapshot = previous?.kind === "ready" ? previous.snapshot : (previous?.previousSnapshot ?? null);
     return this.request(pair, previousSnapshot, "manual");
   }
 }

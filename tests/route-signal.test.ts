@@ -1,18 +1,31 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Position } from "../src/lib/domain";
-import { advanceRouteSignal, routeSignalGap, usableRoutePosition, vehicleSilentSince, nextSilentLatch, type RouteSignal } from "../src/lib/route-signal";
+import {
+  advanceRouteSignal,
+  routeSignalGap,
+  usableRoutePosition,
+  vehicleSilentSince,
+  nextSilentLatch,
+  type RouteSignal,
+} from "../src/lib/route-signal";
 
 const now = Date.parse("2026-11-08T00:00:00Z");
 const vehicle = "SHUTTLE-01";
 function fix(seconds: number, overrides: Partial<Position> = {}): Position {
   return {
-    vehicle_id: vehicle, revision: seconds + 1, sequence: seconds + 1,
+    vehicle_id: vehicle,
+    revision: seconds + 1,
+    sequence: seconds + 1,
     session_id: "a0000000-0000-4000-8000-000000000001",
-    latitude: 13.73, longitude: 100.47, accuracy_meters: 10,
-    speed_meters_per_second: 0, bearing_degrees: null,
+    latitude: 13.73,
+    longitude: 100.47,
+    accuracy_meters: 10,
+    speed_meters_per_second: 0,
+    bearing_degrees: null,
     captured_at: new Date(now + seconds * 1000).toISOString(),
-    received_at: new Date(now + seconds * 1000).toISOString(), ...overrides,
+    received_at: new Date(now + seconds * 1000).toISOString(),
+    ...overrides,
   };
 }
 function advance(state: RouteSignal, seconds: number, position = fix(seconds)) {
@@ -66,7 +79,13 @@ test("loss clears readiness and requires a new complete recovery", () => {
 
 test("missing, inaccurate, mismatched and future positions cannot retain a route", () => {
   const ready: RouteSignal = { vehicleId: vehicle, kind: "ready", lastCapturedAt: now };
-  for (const position of [null, fix(0, { accuracy_meters: null }), fix(0, { accuracy_meters: 51 }), fix(0, { vehicle_id: "SHUTTLE-02" }), fix(6)]) {
+  for (const position of [
+    null,
+    fix(0, { accuracy_meters: null }),
+    fix(0, { accuracy_meters: 51 }),
+    fix(0, { vehicle_id: "SHUTTLE-02" }),
+    fix(6),
+  ]) {
     assert.equal(usableRoutePosition(position, vehicle, now), false);
     assert.deepEqual(advanceRouteSignal(ready, position, vehicle, now), waiting);
   }
@@ -74,7 +93,6 @@ test("missing, inaccurate, mismatched and future positions cannot retain a route
   const other = advanceRouteSignal(ready, fix(0, { vehicle_id: "SHUTTLE-02" }), "SHUTTLE-02", now);
   assert.equal(other.kind, "checking");
 });
-
 
 test("a fresh fix after an unobserved outage restarts recovery", () => {
   let state = advance(advance(advance(waiting, 0), 1), 3);
@@ -94,7 +112,15 @@ test("vehicle is silent only after 10 seconds without a fix and 3 seconds of vis
   assert.equal(vehicleSilentSince(last, vehicle, now + 10_001, visible), last.captured_at);
   assert.equal(vehicleSilentSince(last, vehicle, now + 3_600_000, now + 3_600_000 - 2_999), null);
   assert.equal(vehicleSilentSince(last, vehicle, now + 3_600_000, now + 3_600_000 - 3_000), last.captured_at);
-  assert.equal(vehicleSilentSince(fix(0, { received_at: new Date(now + 3_600_000).toISOString() }), vehicle, now + 3_600_000, visible), last.captured_at);
+  assert.equal(
+    vehicleSilentSince(
+      fix(0, { received_at: new Date(now + 3_600_000).toISOString() }),
+      vehicle,
+      now + 3_600_000,
+      visible,
+    ),
+    last.captured_at,
+  );
   assert.equal(vehicleSilentSince(last, "SHUTTLE-02", now + 60_000, visible), null);
   assert.equal(vehicleSilentSince(null, vehicle, now + 60_000, visible), null);
   assert.equal(vehicleSilentSince(fix(120), vehicle, now + 60_000, visible), null);
@@ -108,6 +134,9 @@ test("silent state stays latched through tab returns and reconnects until a fres
   assert.equal(nextSilentLatch(latched, vehicle, null, false), latched);
   assert.equal(nextSilentLatch(latched, vehicle, null, true), null);
   assert.equal(nextSilentLatch(latched, "SHUTTLE-02", null, false), null);
-  assert.deepEqual(nextSilentLatch(latched, vehicle, "2026-11-08T00:05:00.000Z", false), { vehicleId: vehicle, lastSeenAt: "2026-11-08T00:05:00.000Z" });
+  assert.deepEqual(nextSilentLatch(latched, vehicle, "2026-11-08T00:05:00.000Z", false), {
+    vehicleId: vehicle,
+    lastSeenAt: "2026-11-08T00:05:00.000Z",
+  });
   assert.equal(nextSilentLatch(null, vehicle, null, false), null);
 });

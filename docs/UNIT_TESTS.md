@@ -12,18 +12,18 @@ For web tests alone, run `npm test` inside `unigo/`. Run `npm run test:coverage`
 
 ## Covered behaviors
 
-| Area | Normal and edge cases |
-| --- | --- |
-| GPS schemas and freshness | Inclusive coordinate and measurement bounds, NaN and infinity, missing and wrong types, UUIDs and dates, safe integers, exact age and future-time cutoffs, revision merge and vehicle isolation. |
-| Driver ingestion | Vehicle-bound tokens, token length and alphabet, malformed configuration, authentication, stale/future/mock positions, valid commit and rejected writes, malformed and unavailable storage replies. |
-| Request body | Exact 8,192-byte boundary, UTF-8 byte count, characters split across chunks, malformed JSON and UTF-8, read errors, cancellation, released readers. |
-| Resident location | Success, permission denial, retry exhaustion, exact freshness bounds, invalid coordinates and accuracy, thrown errors, hard deadlines, pre-cancellation and late callbacks. |
-| Geofence and pickups | Distance symmetry, zero distance, poles, antipodes, antimeridian, radius and accuracy uncertainty, nearest pickup. |
-| ETA | Stale and inaccurate GPS, wrong vehicle, route age, before/after endpoints, off-route threshold, ambiguous geometry, repeated and empty geometry, zero provider totals. |
-| Route cache | Pair isolation, concurrent request sharing, reuse, explicit refresh, previous-route preservation, mismatched responses, retry limit, cancellation, recovery, exact 30-second retry boundary. |
-| Route API | Strict input, unavailable storage, stale/inaccurate/out-of-area vehicle, provider errors and malformed responses, 2 MB response limit, heading selection, coalescing, cached failures, exact cache expiry. |
-| USB preview API | Production disabled, preview flag, local hostname restrictions, origin checks, streamed SSE response and cancellation signal, missing or failed bridge. |
-| Android pure Java | GPS ordering and rejected-fix recovery, coordinate extremes, exact 10-second and nanosecond cutoffs, monotonic-to-wall-clock conversion, invalid clocks, long integer extremes, HTTPS policy and USB endpoint lookalikes. |
+| Area                      | Normal and edge cases                                                                                                                                                                                                     |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GPS schemas and freshness | Inclusive coordinate and measurement bounds, NaN and infinity, missing and wrong types, UUIDs and dates, safe integers, exact age and future-time cutoffs, revision merge and vehicle isolation.                          |
+| Driver ingestion          | Vehicle-bound tokens, token length and alphabet, malformed configuration, authentication, stale/future/mock positions, valid commit and rejected writes, malformed and unavailable storage replies.                       |
+| Request body              | Exact 8,192-byte boundary, UTF-8 byte count, characters split across chunks, malformed JSON and UTF-8, read errors, cancellation, released readers.                                                                       |
+| Resident location         | Success, permission denial, retry exhaustion, exact freshness bounds, invalid coordinates and accuracy, thrown errors, hard deadlines, pre-cancellation and late callbacks.                                               |
+| Geofence and pickups      | Distance symmetry, zero distance, poles, antipodes, antimeridian, radius and accuracy uncertainty, nearest pickup.                                                                                                        |
+| ETA                       | Stale and inaccurate GPS, wrong vehicle, route age, before/after endpoints, off-route threshold, ambiguous geometry, repeated and empty geometry, zero provider totals.                                                   |
+| Route cache               | Pair isolation, concurrent request sharing, reuse, explicit refresh, previous-route preservation, mismatched responses, retry limit, cancellation, recovery, exact 30-second retry boundary.                              |
+| Route API                 | Strict input, unavailable storage, stale/inaccurate/out-of-area vehicle, provider errors and malformed responses, 2 MB response limit, heading selection, coalescing, cached failures, exact cache expiry.                |
+| USB preview API           | Production disabled, preview flag, local hostname restrictions, origin checks, streamed SSE response and cancellation signal, missing or failed bridge.                                                                   |
+| Android pure Java         | GPS ordering and rejected-fix recovery, coordinate extremes, exact 10-second and nanosecond cutoffs, monotonic-to-wall-clock conversion, invalid clocks, long integer extremes, HTTPS policy and USB endpoint lookalikes. |
 
 ## Read coverage correctly
 

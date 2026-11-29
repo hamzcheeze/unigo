@@ -43,8 +43,10 @@ export const incomingPositionSchema = z.object({
 });
 export type IncomingPosition = z.infer<typeof incomingPositionSchema>;
 
-export function freshness(position: Position | null, nowMs = Date.now()):
-  { kind: "live" | "stale" | "unknown"; ageSeconds: number | null } {
+export function freshness(
+  position: Position | null,
+  nowMs = Date.now(),
+): { kind: "live" | "stale" | "unknown"; ageSeconds: number | null } {
   if (!position) return { kind: "unknown", ageSeconds: null };
   const captured = Date.parse(position.captured_at);
   const received = Date.parse(position.received_at);

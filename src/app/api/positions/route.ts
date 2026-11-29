@@ -13,12 +13,19 @@ export async function POST(request: Request) {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!tokens || !url || !key) return reply({ error: "server_not_configured" }, 503);
   let raw: unknown;
-  try { raw = await boundedJson(request); }
-  catch (error) { return reply({ error: error instanceof Error && error.message === "body_too_large" ? "body_too_large" : "invalid_json" }, error instanceof Error && error.message === "body_too_large" ? 413 : 400); }
+  try {
+    raw = await boundedJson(request);
+  } catch (error) {
+    return reply(
+      { error: error instanceof Error && error.message === "body_too_large" ? "body_too_large" : "invalid_json" },
+      error instanceof Error && error.message === "body_too_large" ? 413 : 400,
+    );
+  }
   const parsed = incomingPositionSchema.safeParse(raw);
   if (!parsed.success) return reply({ error: "invalid_position" }, 400);
   const position = parsed.data;
-  if (!authorizeDriver(request.headers.get("authorization"), position.vehicleId, tokens)) return reply({ error: "unauthorized" }, 401);
+  if (!authorizeDriver(request.headers.get("authorization"), position.vehicleId, tokens))
+    return reply({ error: "unauthorized" }, 401);
   const rejection = captureRejection(position);
   if (rejection) return reply({ error: rejection }, 422);
   const result = await storePosition(url, key, position);

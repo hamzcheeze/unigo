@@ -19,5 +19,7 @@ export async function storePosition(url: string, key: string, position: Incoming
     if (!response.ok) return null;
     const result = resultSchema.safeParse(await response.json());
     return result.success ? result.data : null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
