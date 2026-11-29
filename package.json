@@ -35,7 +35,7 @@
     "eslint-config-next": "16.4.5",
     "eslint-config-prettier": "10.1.9",
     "global-jsdom": "31.0.0",
-    "jsdom": "29.1.1",
+    "jsdom": "31.0.1",
     "prettier": "3.10.1",
     "tsx": "4.23.15",
     "typescript": "npm:@typescript/typescript6@6.0.2"
