@@ -13,6 +13,25 @@ const safeInteger = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 const nullableAccuracy = z.number().finite().min(0).max(100_000).nullable();
 const nullableSpeed = z.number().finite().min(0).max(200).nullable();
 const nullableBearing = z.number().finite().min(0).lt(360).nullable();
+const tripTimestamp = z.iso.datetime({ offset: true });
+const tripId = z.string().min(1).max(200);
+export const tripStatusSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("unknown") }),
+  z.object({ kind: z.literal("at-condo"), arrivedAt: tripTimestamp, tripId: tripId.nullable() }),
+  z.object({
+    kind: z.literal("running"), tripId, departedAt: tripTimestamp,
+    stage: z.enum(["before-bts", "after-bts", "after-mrt"]),
+    btsPassedAt: tripTimestamp.nullable(), mrtPassedAt: tripTimestamp.nullable(),
+  }).refine(value => {
+    const departure = Date.parse(value.departedAt);
+    const bts = value.btsPassedAt === null ? null : Date.parse(value.btsPassedAt);
+    const mrt = value.mrtPassedAt === null ? null : Date.parse(value.mrtPassedAt);
+    if (value.stage === "before-bts") return bts === null && mrt === null;
+    if (bts === null || bts < departure) return false;
+    return value.stage === "after-bts" ? mrt === null : mrt !== null && mrt >= bts;
+  }),
+]);
+export type TripStatus = z.infer<typeof tripStatusSchema>;
 export const positionSchema = z.object({
   vehicle_id: vehicleIdSchema,
   revision: safeInteger.positive(),
@@ -25,6 +44,7 @@ export const positionSchema = z.object({
   bearing_degrees: nullableBearing,
   captured_at: z.iso.datetime({ offset: true }),
   received_at: z.iso.datetime({ offset: true }),
+  trip_status: tripStatusSchema.catch({ kind: "unknown" }).optional(),
 });
 export type Position = z.infer<typeof positionSchema>;
 export const incomingPositionSchema = z.object({

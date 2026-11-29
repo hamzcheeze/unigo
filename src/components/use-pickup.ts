@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { PICKUP_STOPS, nearestPickup, routeResponseSchema, type PickupSelection, type PickupStopId } from "@/lib/pickups";
-import { freshness, type Position, type VehicleId } from "@/lib/domain";
+import { type Position, type VehicleId } from "@/lib/domain";
 import { PickupRouteCache, RouteUnavailableError } from "@/lib/pickup-route-cache";
 import { estimateRemainingRoute } from "@/lib/route-estimate";
+import { pickupTripPanel } from "@/lib/trip-panel";
 import { requestResidentLocation, type ResidentLocation } from "@/lib/resident-location";
 
 type LocationState = { kind: "idle" | "searching" | "denied" | "unavailable" } | ResidentLocation;
@@ -17,10 +18,10 @@ export function usePickup({ position, vehicleId, now, demo }: { position: Positi
   const [location, setLocation] = useState<LocationState>({ kind: "idle" });
   const [selection, setSelection] = useState<PickupSelection | null>(null);
   const locationRequest = useRef(0);
-  const [routeCache] = useState(() => new PickupRouteCache(async ({ vehicleId, stopId }) => {
+  const [routeCache] = useState(() => new PickupRouteCache(async ({ vehicleId, stopId }, signal) => {
     const response = await fetch("/api/route", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ vehicleId, stopId }), signal: AbortSignal.timeout(15000),
+      body: JSON.stringify({ vehicleId, stopId }), signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
     }).catch(() => { throw new Error("โหลดเส้นทางไม่ได้ กรุณากดอัพเดตเส้นทางเพื่อลองใหม่"); });
     if (response.status === 503) throw new RouteUnavailableError();
     if (!response.ok) throw new Error("โหลดเส้นทางไม่ได้ กรุณากดอัพเดตเส้นทางเพื่อลองใหม่");
@@ -58,33 +59,40 @@ export function usePickup({ position, vehicleId, now, demo }: { position: Positi
   }, [enabled, attempt]);
   const selected = PICKUP_STOPS.find(stop => stop.id === selection?.stopId) ?? null;
   const stopId = selected?.id ?? null;
-  const live = Boolean(position && freshness(position, now).kind === "live" && position.accuracy_meters !== null && position.accuracy_meters <= 50);
+  const panel = stopId ? pickupTripPanel({ position, stopId, now, demo }) : null;
+  const tripId = panel?.kind === "approaching" ? panel.tripId : null;
   useEffect(() => {
-    if (!stopId || demo || !live || !visible) return;
+    const eligible = PICKUP_STOPS.filter(stop => pickupTripPanel({ position, stopId: stop.id, now, demo }).kind === "approaching");
+    const status = position?.trip_status;
+    routeCache.cancelExcept({ vehicleId, tripId: status?.kind === "running" ? status.tripId : null, stopIds: eligible.map(stop => stop.id) });
+  }, [vehicleId, position, now, demo, routeCache]);
+  useEffect(() => {
+    if (!stopId || !tripId || !visible) return;
+    const pair = { vehicleId, stopId, tripId };
     let active = true;
-    void routeCache.load({ vehicleId, stopId }).then(() => {
+    void routeCache.load(pair).then(() => {
       if (active) renderRoutes(value => value + 1);
     });
     return () => { active = false; };
-  }, [vehicleId, stopId, live, visible, demo, routeCache]);
-  const entry = stopId ? routeCache.get({ vehicleId, stopId }) : undefined;
-  const snapshot = entry?.kind === "ready" ? entry.snapshot : entry?.previousSnapshot ?? null;
-  const route = snapshot?.route ?? null;
-  const estimate = snapshot ? estimateRemainingRoute({ snapshot, position, now }) : null;
+  }, [vehicleId, stopId, tripId, visible, routeCache]);
+  const pair = stopId && tripId ? { vehicleId, stopId, tripId } : null;
+  const entry = pair ? routeCache.get(pair) : undefined;
+  const snapshot = entry?.kind === "ready" ? entry.snapshot : entry?.kind === "loading" || entry?.kind === "error" ? entry.previousSnapshot : null;
+  const route = stopId ? routeCache.getGeometry({ vehicleId, stopId }) : null;
+  const estimate = pair && snapshot ? estimateRemainingRoute({ snapshot, position, now }) : null;
   let routeStatus = "เลือกจุดขึ้นรถเพื่อดูเส้นทาง";
-  if (stopId) {
-    if (demo) routeStatus = "โหมดตัวอย่างไม่คำนวณเวลาถึงจุดขึ้นรถ";
-    else if (!live) routeStatus = "รอตำแหน่งรถที่ชัดเจนและเป็นปัจจุบัน";
-    else if (entry?.kind === "loading") routeStatus = route ? "กำลังอัพเดตเส้นทาง..." : "กำลังหาเส้นทาง...";
+  const routeDetail = panel?.kind === "message" ? panel.detail : null;
+  if (panel?.kind === "message") routeStatus = panel.heading;
+  else if (panel?.kind === "approaching") {
+    if (entry?.kind === "refresh-required") routeStatus = "กดอัพเดตเพื่อประเมินเวลาของรอบนี้";
+    else if (entry?.kind === "loading") routeStatus = "กำลังอัพเดตเส้นทาง...";
     else if (entry?.kind === "error") routeStatus = entry.message;
-    else if (estimate?.kind === "unavailable") {
-      routeStatus = "รอตำแหน่งรถที่ชัดเจนและเป็นปัจจุบัน";
-    } else if (estimate?.kind === "estimated") routeStatus = "";
+    else if (estimate?.kind === "estimated") routeStatus = "";
     else routeStatus = visible ? "กำลังหาเส้นทาง..." : "รอกลับมาเปิดหน้าเว็บเพื่อหาเส้นทาง";
   }
   const refreshRoute = () => {
-    if (!stopId || !live || demo) return;
-    const request = routeCache.retry({ vehicleId, stopId });
+    if (!pair) return;
+    const request = routeCache.retry(pair);
     renderRoutes(value => value + 1);
     void request.then(() => renderRoutes(value => value + 1));
   };
@@ -104,5 +112,5 @@ export function usePickup({ position, vehicleId, now, demo }: { position: Positi
   if (location.kind === "searching") locationMessage = "กำลังหาตำแหน่งของคุณ";
   else if (location.kind === "denied") locationMessage = "ยังไม่ได้อนุญาตตำแหน่ง เลือกจุดขึ้นรถเองได้";
   else if (location.kind === "unavailable") locationMessage = "หาตำแหน่งไม่ได้ ลองใหม่หรือเลือกจุดขึ้นรถเอง";
-  return { selected, selection, select, locate, locationMessage, route, estimate, routeStatus, refreshRoute, routeNotice: route && entry?.kind === "error" ? entry.message : null, routeLoading: entry?.kind === "loading" || Boolean(stopId && live && visible && !demo && !entry), canRefreshRoute: live && !demo };
+  return { selected, selection, select, locate, locationMessage, route, estimate, routeStatus, routeDetail, refreshRoute, routeNotice: estimate && entry?.kind === "error" ? entry.message : null, routeLoading: Boolean(pair && (entry?.kind === "loading" || (visible && !entry))), canRefreshRoute: pair !== null };
 }
