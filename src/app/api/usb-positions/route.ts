@@ -1,13 +1,11 @@
+import { usbPreviewEnabled } from "@/server/config";
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  if (
-    process.env.NODE_ENV !== "development" ||
-    process.env.GOGO_USB_PREVIEW !== "1" ||
-    !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
-  ) {
+  if (!usbPreviewEnabled() || !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) {
     return new Response(null, { status: 404 });
   }
   const origin = request.headers.get("origin");

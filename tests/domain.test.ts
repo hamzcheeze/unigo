@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { freshness, incomingPositionSchema, mergePosition, positionSchema } from "../src/lib/domain";
-import { authorizeDriver, boundedJson, captureRejection, parseDriverTokens } from "../src/lib/ingestion";
+import { authorizeDriver, captureRejection, parseDriverTokens } from "../src/server/ingestion";
+import { readRequestJson } from "../src/server/http";
 
 const incoming = {
   vehicleId: "SHUTTLE-01",
@@ -81,11 +82,11 @@ test("stale, future and mock fixes cannot enter live ingestion", () => {
   assert.equal(captureRejection(fix, incoming.capturedAtMs), null);
 });
 test("bounded JSON accepts normal body and rejects over-limit chunked input", async () => {
-  assert.deepEqual(await boundedJson(new Request("https://example.com", { method: "POST", body: '{"ok":true}' })), {
+  assert.deepEqual(await readRequestJson(new Request("https://example.com", { method: "POST", body: '{"ok":true}' })), {
     ok: true,
   });
   await assert.rejects(
-    boundedJson(new Request("https://example.com", { method: "POST", body: "x".repeat(8193) })),
+    readRequestJson(new Request("https://example.com", { method: "POST", body: "x".repeat(8193) })),
     /body_too_large/,
   );
 });

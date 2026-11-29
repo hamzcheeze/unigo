@@ -59,3 +59,15 @@ export function mergePosition(current: Position | null, incoming: Position): Pos
   if (!current || incoming.vehicle_id !== current.vehicle_id || incoming.revision > current.revision) return incoming;
   return current;
 }
+
+export const MAX_ROUTE_ACCURACY_METERS = 50;
+
+export function usableRoutePosition(position: Position | null, vehicleId: VehicleId, now: number): boolean {
+  return Boolean(
+    position &&
+    position.vehicle_id === vehicleId &&
+    freshness(position, now).kind === "live" &&
+    position.accuracy_meters !== null &&
+    position.accuracy_meters <= MAX_ROUTE_ACCURACY_METERS,
+  );
+}

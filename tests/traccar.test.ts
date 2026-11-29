@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { GET, POST } from "../src/app/api/traccar/[token]/route";
-import { parseTimestamp, traccarSessionId } from "../src/lib/traccar";
+import { parseTimestamp, traccarSessionId } from "../src/server/traccar";
 
 const tokens = { "SHUTTLE-01": "a".repeat(43), "SHUTTLE-02": "b".repeat(43), "SHUTTLE-03": "c".repeat(43) };
 const context = (token: string) => ({ params: Promise.resolve({ token }) });

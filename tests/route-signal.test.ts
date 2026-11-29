@@ -1,10 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { Position } from "../src/lib/domain";
+import { usableRoutePosition, type Position } from "../src/lib/domain";
 import {
   advanceRouteSignal,
   routeSignalGap,
-  usableRoutePosition,
   vehicleSilentSince,
   nextSilentLatch,
   type RouteSignal,

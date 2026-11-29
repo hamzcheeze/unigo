@@ -1,6 +1,5 @@
-import { createHash, timingSafeEqual } from "node:crypto";
-import type { IncomingPosition, VehicleId } from "./domain";
-import type { DriverTokens } from "./ingestion";
+import { createHash } from "node:crypto";
+import type { IncomingPosition, VehicleId } from "../lib/domain";
 
 const KNOTS_TO_MPS = 1852 / 3600;
 const BANGKOK_OFFSET_MS = 7 * 3_600_000;
@@ -16,15 +15,6 @@ type TraccarFields = {
   valid: boolean;
   mock: boolean;
 };
-
-export function vehicleForToken(token: string, tokens: DriverTokens): VehicleId | null {
-  const actual = createHash("sha256").update(token).digest();
-  let match: VehicleId | null = null;
-  for (const [vehicleId, expected] of Object.entries(tokens) as [VehicleId, string][]) {
-    if (timingSafeEqual(actual, createHash("sha256").update(expected).digest())) match = vehicleId;
-  }
-  return match;
-}
 
 function number(value: unknown): number | null {
   if (typeof value === "number") return Number.isFinite(value) ? value : null;

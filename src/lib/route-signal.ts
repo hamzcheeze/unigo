@@ -1,4 +1,4 @@
-import { freshness, type Position, type VehicleId } from "./domain";
+import { freshness, usableRoutePosition, type Position, type VehicleId } from "./domain";
 
 export type RouteSignal = { vehicleId: VehicleId } & (
   | { kind: "waiting" }
@@ -12,16 +12,6 @@ export type RouteSignal = { vehicleId: VehicleId } & (
     }
   | { kind: "ready"; lastCapturedAt: number }
 );
-
-export function usableRoutePosition(position: Position | null, vehicleId: VehicleId, now: number): boolean {
-  return Boolean(
-    position &&
-    position.vehicle_id === vehicleId &&
-    freshness(position, now).kind === "live" &&
-    position.accuracy_meters !== null &&
-    position.accuracy_meters <= 50,
-  );
-}
 
 export function routeSignalGap(state: RouteSignal, position: Position | null, vehicleId: VehicleId): boolean {
   return (

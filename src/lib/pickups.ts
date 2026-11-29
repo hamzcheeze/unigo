@@ -9,6 +9,16 @@ export const PICKUP_STOPS = [
   { id: pickupStopIdSchema.enum["tha-phra"], label: "MRT ท่าพระ", latitude: 13.730175, longitude: 100.473615 },
 ];
 export type PickupStop = (typeof PICKUP_STOPS)[number];
+export const SERVICE_AREA = { minLatitude: 13.65, maxLatitude: 13.8, minLongitude: 100.4, maxLongitude: 100.55 };
+
+export function insideServiceArea({ latitude, longitude }: { latitude: number; longitude: number }): boolean {
+  return (
+    latitude >= SERVICE_AREA.minLatitude &&
+    latitude <= SERVICE_AREA.maxLatitude &&
+    longitude >= SERVICE_AREA.minLongitude &&
+    longitude <= SERVICE_AREA.maxLongitude
+  );
+}
 export type PickupSelection = { stopId: PickupStopId; source: "manual" | "nearest"; revision: number };
 
 export function nearestPickup(location: { latitude: number; longitude: number }): PickupStop {

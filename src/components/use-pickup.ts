@@ -8,11 +8,10 @@ import {
   type PickupSelection,
   type PickupStopId,
 } from "@/lib/pickups";
-import { freshness, type Position, type VehicleId } from "@/lib/domain";
+import { freshness, usableRoutePosition, type Position, type VehicleId } from "@/lib/domain";
 import {
   advanceRouteSignal,
   routeSignalGap,
-  usableRoutePosition,
   vehicleSilentSince,
   nextSilentLatch,
   type RouteSignal,
