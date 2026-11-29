@@ -179,13 +179,13 @@ test("a mismatched response cannot enter the requested vehicle and stop cache", 
 test("explicit refresh silently retries unavailable responses until ready and retains geometry", async () => {
   let calls = 0;
   let waits = 0;
-  const cache = new PickupRouteCache(
+  const cache: PickupRouteCache = new PickupRouteCache(
     async (pair) => {
       calls++;
       if (calls > 1 && calls < 5) throw new RouteUnavailableError();
       return { ...route(pair), sourceRevision: calls };
     },
-    async () => {
+    async (): Promise<void> => {
       waits++;
       assert.deepEqual(cache.get(bts), {
         kind: "loading",
@@ -252,13 +252,13 @@ test("refresh keeps skeleton state through all retries and only exposes the fina
   let calls = 0;
   let waits = 0;
   let fail = false;
-  const cache = new PickupRouteCache(
+  const cache: PickupRouteCache = new PickupRouteCache(
     async (pair) => {
       calls++;
       if (fail) throw new RouteUnavailableError();
       return route(pair);
     },
-    async () => {
+    async (): Promise<void> => {
       waits++;
       assert.deepEqual(cache.get(bts), {
         kind: "loading",
@@ -420,7 +420,7 @@ test("receipt time starts after loading and only a successful refresh resets the
   let fail = false;
   const deferred = Promise.withResolvers<RoadRoute>();
   let calls = 0;
-  const cache = new PickupRouteCache(
+  const cache: PickupRouteCache = new PickupRouteCache(
     async (pair) => {
       calls++;
       if (fail) throw new Error("refresh failure");
