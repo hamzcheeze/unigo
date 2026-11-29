@@ -69,18 +69,19 @@ test("a reconnect starts an empty session, closes the old stream and ignores its
   const { result, rerender } = renderHook(({ refresh }) => useVehiclePositions("SHUTTLE-01", false, true, refresh), {
     initialProps: { refresh: 0 },
   });
+  const position = () => result.current.position;
   const first = FakeEventSource.instances.at(-1)!;
   first.send({ position: fix, connected: true, error: null });
   rerender({ refresh: 1 });
   assert.equal(first.closed, true);
-  assert.equal(result.current.position, null);
+  assert.equal(position(), null);
   assert.equal(result.current.connection, "connecting");
   first.send({ position: { ...fix, revision: 9 }, connected: true, error: null });
-  assert.equal(result.current.position, null);
+  assert.equal(position(), null);
   const second = FakeEventSource.instances.at(-1)!;
   second.send({ position: { ...fix, revision: 5 }, connected: true, error: null });
   first.send({ position: { ...fix, revision: 10 }, connected: true, error: "old stream" });
-  assert.equal(result.current.position?.revision, 5);
+  assert.equal(position()?.revision, 5);
   assert.equal(result.current.error, null);
 });
 
