@@ -1,28 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { z } from "zod";
-import { createClient } from "@supabase/supabase-js";
-import {
-  VEHICLES,
-  vehicleIdSchema,
-  positionSchema,
-  mergePosition,
-  freshness,
-  type Position,
-  type VehicleId,
-} from "@/lib/domain";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { VEHICLES, freshness, type VehicleId } from "@/lib/domain";
 import { VehicleMap } from "./vehicle-map";
 import { BusIcon } from "./icons";
 import { PICKUP_STOPS } from "@/lib/pickups";
 import { usePickup } from "./use-pickup";
+import { useVehiclePositions } from "./use-vehicle-positions";
 import { DEMO_SCENARIOS, demoScenarioSchema, demoState, type DemoScenario } from "./demo-scenarios";
 import type { PickupSelection, PickupStopId } from "@/lib/pickups";
 
-type Connection = "connecting" | "connected" | "reconnecting" | "offline" | "unconfigured" | "demo" | "usb";
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-const configured = Boolean(supabaseUrl && supabaseKey);
 const ETA_DESCRIPTION = "ประเมินจากสภาพการจราจรล่าสุด เวลาจริงอาจคลาดเคลื่อนได้";
 const REFRESH_ICON = (
   <svg width="16" height="16" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
@@ -36,150 +23,6 @@ function lastSeen(iso: string, now: number) {
   const at = new Date(iso);
   const time = `${BANGKOK_TIME.format(at)} น.`;
   return BANGKOK_DAY.format(at) === BANGKOK_DAY.format(new Date(now)) ? time : `${BANGKOK_DAY.format(at)} ${time}`;
-}
-
-const usbEventSchema = z.object({
-  position: positionSchema.nullable(),
-  connected: z.boolean(),
-  error: z.string().nullable(),
-});
-
-function usePosition(vehicleId: VehicleId, demo: boolean, usb: boolean, refresh: number) {
-  const [positions, setPositions] = useState<Partial<Record<VehicleId, Position>>>({});
-  const [connection, setConnection] = useState<Connection>(demo ? "demo" : configured ? "connecting" : "unconfigured");
-  const [error, setError] = useState<string | null>(null);
-  const [recovery, setRecovery] = useState(0);
-  const generation = useRef(0);
-  const snapshot = useRef<((signal: AbortSignal) => Promise<void>) | null>(null);
-  const reload = useCallback(async () => {
-    if (snapshot.current) await snapshot.current(AbortSignal.timeout(3000));
-    else setRecovery((value) => value + 1);
-  }, []);
-
-  useEffect(() => {
-    const currentGeneration = ++generation.current;
-    const active = () => generation.current === currentGeneration;
-    setPositions({});
-    setError(null);
-    if (demo) {
-      setConnection("demo");
-      return;
-    }
-    if (usb) {
-      setConnection("connecting");
-      const stream = new EventSource("/api/usb-positions");
-      stream.onmessage = (event) => {
-        if (!active()) return;
-        try {
-          const raw: unknown = JSON.parse(event.data);
-          const parsed = usbEventSchema.safeParse(raw);
-          if (!parsed.success) {
-            setError("รูปแบบข้อมูล USB ไม่ถูกต้อง");
-            return;
-          }
-          const value = parsed.data;
-          setConnection(value.connected ? "usb" : "offline");
-          setError(value.error);
-          if (value.position?.vehicle_id === "SHUTTLE-01") setPositions({ "SHUTTLE-01": value.position });
-        } catch {
-          setError("อ่านข้อมูล GPS ผ่าน USB ไม่ได้");
-        }
-      };
-      stream.onerror = () => {
-        if (active()) {
-          setConnection("reconnecting");
-          setError("การเชื่อมต่อ USB ขาดหาย กำลังลองใหม่");
-        }
-      };
-      return () => {
-        generation.current++;
-        stream.close();
-      };
-    }
-    if (!supabaseUrl || !supabaseKey) {
-      setConnection("unconfigured");
-      return;
-    }
-    setConnection("connecting");
-    const client = createClient(supabaseUrl, supabaseKey, {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    });
-    const accept = (value: unknown) => {
-      const parsed = positionSchema.safeParse(value);
-      if (!active()) return;
-      if (!parsed.success) {
-        setError("รูปแบบข้อมูลตำแหน่งไม่ถูกต้อง");
-        return;
-      }
-      setPositions((previous) => ({
-        ...previous,
-        [parsed.data.vehicle_id]: mergePosition(previous[parsed.data.vehicle_id] ?? null, parsed.data),
-      }));
-      setError(null);
-    };
-    const fetchSnapshot = async (signal?: AbortSignal) => {
-      const query = client.from("vehicle_positions").select("*");
-      const result = await (signal ? query.abortSignal(signal) : query);
-      if (!active()) return;
-      if (result.error) {
-        setError("โหลดตำแหน่งล่าสุดไม่ได้ กรุณาลองเชื่อมต่อใหม่");
-        return;
-      }
-      for (const value of result.data ?? []) accept(value);
-    };
-    snapshot.current = fetchSnapshot;
-    const channel = client
-      .channel("vehicles")
-      .on("postgres_changes", { event: "*", schema: "public", table: "vehicle_positions" }, (payload) => {
-        if (!active()) return;
-        if (payload.eventType !== "DELETE") {
-          accept(payload.new);
-          return;
-        }
-        const id = vehicleIdSchema.safeParse(payload.old.vehicle_id);
-        if (id.success)
-          setPositions((previous) => {
-            const next = { ...previous };
-            delete next[id.data];
-            return next;
-          });
-      })
-      .subscribe((status) => {
-        if (!active()) return;
-        if (status === "SUBSCRIBED") {
-          setConnection("connected");
-          void fetchSnapshot();
-        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT")
-          setConnection(navigator.onLine ? "reconnecting" : "offline");
-        else if (status === "CLOSED") setConnection("offline");
-      });
-    const onVisible = () => {
-      if (document.visibilityState !== "visible" || !active()) return;
-      if (channel.state === "closed" || channel.state === "errored") setRecovery((value) => value + 1);
-      else void fetchSnapshot();
-    };
-    const onOnline = () => {
-      if (active()) {
-        setConnection("reconnecting");
-        setRecovery((value) => value + 1);
-      }
-    };
-    const onOffline = () => {
-      if (active()) setConnection("offline");
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    window.addEventListener("online", onOnline);
-    window.addEventListener("offline", onOffline);
-    return () => {
-      generation.current++;
-      snapshot.current = null;
-      document.removeEventListener("visibilitychange", onVisible);
-      window.removeEventListener("online", onOnline);
-      window.removeEventListener("offline", onOffline);
-      void client.removeChannel(channel);
-    };
-  }, [demo, usb, refresh, recovery]);
-  return { position: positions[vehicleId] ?? null, connection, error, reload: demo || usb ? undefined : reload };
 }
 
 export function ResidentTracker({
@@ -196,18 +39,17 @@ export function ResidentTracker({
   const [demoRevision, setDemoRevision] = useState(1);
   const [selectedId, setSelectedId] = useState<VehicleId>("SHUTTLE-01");
   const [refresh, setRefresh] = useState(0);
-  const [now, setNow] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
   const vehicle = VEHICLES.find((item) => item.id === selectedId) ?? VEHICLES[0];
-  const livePosition = usePosition(selectedId, demo, usb, refresh);
+  const livePosition = useVehiclePositions(selectedId, demo, usb, refresh);
   useEffect(() => {
-    setNow(Date.now());
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, []);
   const livePickup = usePickup({
     position: livePosition.position,
     vehicleId: selectedId,
-    now: now || Date.now(),
+    now: now,
     demo: demo || usb,
     reloadPosition: livePosition.reload,
   });
@@ -221,7 +63,7 @@ export function ResidentTracker({
         vehicleId: selectedId,
         stopId: demoStopId,
         selection: demoSelection,
-        now: now || Date.now(),
+        now: now,
         select: (id) => {
           setDemoStopId(id);
           setDemoRevision((value) => value + 1);
@@ -237,7 +79,7 @@ export function ResidentTracker({
     : null;
   const { position, connection, error } = preview ?? livePosition;
   const pickup = preview?.pickup ?? livePickup;
-  const quality = freshness(position, now || Date.now());
+  const quality = freshness(position, now);
   const isLive = quality.kind === "live";
   const number = selectedId.slice(-1);
   const reconnect = useCallback(() => {
@@ -345,7 +187,7 @@ export function ResidentTracker({
               </button>
             </div>
             <span>รถอาจหยุดให้บริการ หรือสัญญาณขาดหาย</span>
-            <small>ตำแหน่งล่าสุดเมื่อ {lastSeen(pickup.silentSince, now || Date.now())}</small>
+            <small>ตำแหน่งล่าสุดเมื่อ {lastSeen(pickup.silentSince, now)}</small>
           </div>
         ) : pickup.selected ? (
           <div className="pickup-eta" aria-busy={pickup.routeLoading}>

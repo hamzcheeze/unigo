@@ -18,9 +18,12 @@ export function usePickupArrival(input: {
   const [fadingKey, setFadingKey] = useState<string | null>(null);
   const key = arrivalKey(vehicleId, selection);
   const activeKey = useRef(key);
-  activeKey.current = key;
+  useEffect(() => {
+    activeKey.current = key;
+  }, [key]);
   const reloadedKey = useRef<string | null>(null);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the arrival machine advances once per fix or clock tick
     setState((previous) => advanceArrival({ state: previous, vehicleId, selection, position, route, now, demo }));
   }, [vehicleId, selection, position, route, now, demo]);
   const reloadAt = state.key === key && state.kind === "arrived" ? state.reloadAt : null;

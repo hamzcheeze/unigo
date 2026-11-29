@@ -37,15 +37,13 @@ export function usePickup({
   demo: boolean;
   reloadPosition?: () => Promise<void>;
 }) {
-  const [enabled, setEnabled] = useState(false);
-  const [attempt, setAttempt] = useState(0);
   const [visible, setVisible] = useState(true);
   const [visibleSince, setVisibleSince] = useState(() => Date.now());
   const [silentLatch, setSilentLatch] = useState<SilentLatch>(null);
   const [checkingSignal, setCheckingSignal] = useState(false);
   const [location, setLocation] = useState<LocationState>({ kind: "idle" });
   const [selection, setSelection] = useState<PickupSelection | null>(null);
-  const locationRequest = useRef(0);
+  const lookup = useRef<AbortController | null>(null);
   const [signal, setSignal] = useState<RouteSignal>({ vehicleId, kind: "waiting" });
   const [routeCache] = useState(
     () =>
@@ -66,15 +64,17 @@ export function usePickup({
       }),
   );
   const [, renderRoutes] = useState(0);
-  const cacheMount = useRef(0);
+  const cacheMounts = useRef(0);
   useEffect(() => {
-    const mount = ++cacheMount.current;
+    const mounts = cacheMounts;
+    const mount = ++mounts.current;
     return () => {
       queueMicrotask(() => {
-        if (cacheMount.current === mount) routeCache.cancelRetries();
+        if (mounts.current === mount) routeCache.cancelRetries();
       });
     };
   }, [routeCache]);
+  useEffect(() => () => lookup.current?.abort(), []);
   useEffect(() => {
     const change = () => {
       const shown = document.visibilityState === "visible";
@@ -85,32 +85,12 @@ export function usePickup({
     document.addEventListener("visibilitychange", change);
     return () => document.removeEventListener("visibilitychange", change);
   }, []);
-  useEffect(() => {
-    if (!enabled) return;
-    if (!navigator.geolocation) {
-      setLocation({ kind: "unavailable" });
-      return;
-    }
-    const controller = new AbortController();
-    const request = locationRequest.current;
-    setLocation({ kind: "searching" });
-    void requestResidentLocation({ geolocation: navigator.geolocation, signal: controller.signal }).then((result) => {
-      if (controller.signal.aborted || request !== locationRequest.current || result.kind === "cancelled") return;
-      if (result.kind !== "located") {
-        setLocation({ kind: result.kind });
-        return;
-      }
-      setLocation(result);
-      const stop = nearestPickup(result);
-      setSelection((previous) => ({ stopId: stop.id, source: "nearest", revision: (previous?.revision ?? 0) + 1 }));
-    });
-    return () => controller.abort();
-  }, [enabled, attempt]);
   const selected = PICKUP_STOPS.find((stop) => stop.id === selection?.stopId) ?? null;
   const stopId = selected?.id ?? null;
   const live = usableRoutePosition(position, vehicleId, now);
   const gap = routeSignalGap(signal, position, vehicleId);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the GPS stability machine advances once per fix or clock tick
     if (!demo) setSignal((previous) => advanceRouteSignal(previous, position, vehicleId, now));
   }, [position, vehicleId, now, demo]);
   useEffect(() => {
@@ -126,6 +106,7 @@ export function usePickup({
     if (!stopId || demo || !stable || !visible || arrival.arrived) return;
     let active = true;
     const request = routeCache.load({ vehicleId, stopId });
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- re-render to show the external route cache entry this effect just started
     renderRoutes((value) => value + 1);
     void request.then(() => {
       if (active) renderRoutes((value) => value + 1);
@@ -156,17 +137,31 @@ export function usePickup({
     void request.then(() => renderRoutes((value) => value + 1));
   };
   const select = (stopId: PickupStopId) => {
-    locationRequest.current++;
-    setEnabled(false);
+    lookup.current?.abort();
+    lookup.current = null;
     setLocation({ kind: "idle" });
     setSelection((previous) => ({ stopId, source: "manual", revision: (previous?.revision ?? 0) + 1 }));
   };
   const locate = () => {
     if (location.kind === "searching") return;
-    locationRequest.current++;
+    if (!navigator.geolocation) {
+      setLocation({ kind: "unavailable" });
+      return;
+    }
+    const controller = new AbortController();
+    lookup.current = controller;
     setLocation({ kind: "searching" });
-    setEnabled(true);
-    setAttempt((value) => value + 1);
+    void requestResidentLocation({ geolocation: navigator.geolocation, signal: controller.signal }).then((result) => {
+      if (controller.signal.aborted || result.kind === "cancelled") return;
+      lookup.current = null;
+      if (result.kind !== "located") {
+        setLocation({ kind: result.kind });
+        return;
+      }
+      setLocation(result);
+      const stop = nearestPickup(result);
+      setSelection((previous) => ({ stopId: stop.id, source: "nearest", revision: (previous?.revision ?? 0) + 1 }));
+    });
   };
   let locationMessage: string | null = null;
   if (location.kind === "denied") locationMessage = "ยังไม่ได้อนุญาตตำแหน่ง เลือกจุดขึ้นรถเองได้";
@@ -174,6 +169,7 @@ export function usePickup({
   const silentNow = demo ? null : vehicleSilentSince(position, vehicleId, now, visibleSince);
   const fresh = Boolean(position && position.vehicle_id === vehicleId && freshness(position, now).kind === "live");
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- persist the no-GPS latch so it survives tab returns and reconnects
     setSilentLatch((previous) => nextSilentLatch(previous, vehicleId, silentNow, fresh));
   }, [vehicleId, silentNow, fresh]);
   const latched = nextSilentLatch(silentLatch, vehicleId, silentNow, fresh)?.lastSeenAt ?? null;

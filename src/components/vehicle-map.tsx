@@ -23,7 +23,9 @@ type Leaflet = typeof import("leaflet");
 export function VehicleMap({ position, color, number, stale, selection, route, arrived, preview = "normal" }: Props) {
   const element = useRef<HTMLDivElement>(null);
   const latestPosition = useRef(position);
-  latestPosition.current = position;
+  useEffect(() => {
+    latestPosition.current = position;
+  }, [position]);
   const fittedSelection = useRef<PickupSelection | null>(null);
   const routeFitPending = useRef(false);
   const map = useRef<Map | null>(null);
@@ -153,6 +155,7 @@ export function VehicleMap({ position, color, number, stale, selection, route, a
         const bounds: [number, number][] = PICKUP_STOPS.map((value) => [value.latitude, value.longitude]);
         instance.fitBounds([...bounds, point], { padding: [65, 65], maxZoom: 16 });
         followRef.current = false;
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- Leaflet just refit the view, so the follow button must reflect it
         setFollow(false);
       }
       lastVehicle.current = position.vehicle_id;

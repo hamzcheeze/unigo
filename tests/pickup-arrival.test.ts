@@ -89,8 +89,10 @@ test("arrival needs independent GPS timestamps spanning two seconds and latches 
 });
 
 test("moving and stationary buses qualify without a speed requirement", () => {
-  for (const speed_meters_per_second of [null, 0, 15]) {
-    const arrived = step(step(watching, 0, { speed_meters_per_second }), 2000, { speed_meters_per_second });
+  for (const speed of [null, 0, 15]) {
+    const arrived = step(step(watching, 0, { speed_meters_per_second: speed }), 2000, {
+      speed_meters_per_second: speed,
+    });
     assert.deepEqual(arrived, { key: "SHUTTLE-01:talat-phlu:1", kind: "arrived", reloadAt: now + 12000 });
   }
 });
