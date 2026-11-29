@@ -43,8 +43,10 @@ export const incomingPositionSchema = z.object({
 });
 export type IncomingPosition = z.infer<typeof incomingPositionSchema>;
 
-export function freshness(position: Position | null, nowMs = Date.now()):
-  { kind: "live" | "stale" | "unknown"; ageSeconds: number | null } {
+export function freshness(
+  position: Position | null,
+  nowMs = Date.now(),
+): { kind: "live" | "stale" | "unknown"; ageSeconds: number | null } {
   if (!position) return { kind: "unknown", ageSeconds: null };
   const captured = Date.parse(position.captured_at);
   const received = Date.parse(position.received_at);
@@ -56,4 +58,16 @@ export function freshness(position: Position | null, nowMs = Date.now()):
 export function mergePosition(current: Position | null, incoming: Position): Position {
   if (!current || incoming.vehicle_id !== current.vehicle_id || incoming.revision > current.revision) return incoming;
   return current;
+}
+
+export const MAX_ROUTE_ACCURACY_METERS = 50;
+
+export function usableRoutePosition(position: Position | null, vehicleId: VehicleId, now: number): boolean {
+  return Boolean(
+    position &&
+    position.vehicle_id === vehicleId &&
+    freshness(position, now).kind === "live" &&
+    position.accuracy_meters !== null &&
+    position.accuracy_meters <= MAX_ROUTE_ACCURACY_METERS,
+  );
 }

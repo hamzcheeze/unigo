@@ -57,12 +57,18 @@ node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("b
 ## ตรวจสอบ
 
 ```sh
-npm run typecheck
-npm test
+npm run check   # format, lint, typecheck (tsc 7 และ tsc6) และ test พร้อมเกณฑ์ coverage
 npm run build
 ```
 
-ดูผลตรวจจริงและข้อจำกัดใน `../docs/web/VERIFICATION.md` และเหตุผลเลือกฐานข้อมูลใน `../docs/web/ARCHITECTURE.md`
+CI ใน `.github/workflows/ci.yml` รันคำสั่งเหล่านี้ รวมถึง SQL test กับ Postgres และสแกน secret ทุก PR
+
+## มาตรฐานของโปรเจค
+
+- [CONTRIBUTING.md](CONTRIBUTING.md) อธิบาย coding standard, testing standard และ Git & review policy
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) อธิบาย layer และการเรียกใช้ service
+- [docs/SECURITY.md](docs/SECURITY.md) อธิบาย secret, ช่องโหว่ และความเป็นส่วนตัว
+- [AGENTS.md](AGENTS.md) คือสิ่งที่ AI ทำได้และทำไม่ได้
 
 หน้าเว็บรับข้อมูลหลังฐานข้อมูล commit ผ่าน WebSocket โดยไม่รอ polling interval แต่ยังมีความหน่วงจาก GPS มือถือ เครือข่าย function และ Realtime ไม่มีการรับประกันว่าถึงลูกบ้านทุกหนึ่งวินาที หากไม่มีข้อมูลใหม่เกิน 10 วินาที เว็บต้องแสดงตำแหน่งเก่าแทนการอ้างว่าสด
 
@@ -84,4 +90,4 @@ Supabase Free ระบุ 2 ล้าน realtime messages ต่อเดื�
 
 ## Production ที่ตรวจใช้งานจริงแล้ว
 
-เว็บจริงคือ https://unigo3.vercel.app/ และ endpoint ใน Zenfone ตั้งเป็น `https://unigo3.vercel.app/api/positions` แล้ว ทดสอบการส่ง GPS จากมือถือหลังถอด USB ผ่าน Vercel ไป Supabase และหน้าเว็บแล้ว ไม่ต้องเปิด Next.js ในคอมพิวเตอร์สำหรับการใช้งานนี้ ดูผลตรวจใน `docs/PRODUCTION_VERIFICATION.md`
+เว็บจริงคือ https://unio3.vercel.app/ คนขับส่งพิกัดด้วย Traccar Client ตามขั้นตอนใน `docs/TRACCAR.md` ส่วนแอป Android เดิมใช้ endpoint `https://unio3.vercel.app/api/positions` โดเมนเดิม `unigo3.vercel.app` ใช้ไม่ได้แล้ว ทดสอบการส่ง GPS จากมือถือหลังถอด USB ผ่าน Vercel ไป Supabase และหน้าเว็บแล้ว ไม่ต้องเปิด Next.js ในคอมพิวเตอร์สำหรับการใช้งานนี้ ดูผลตรวจใน `docs/PRODUCTION_VERIFICATION.md`

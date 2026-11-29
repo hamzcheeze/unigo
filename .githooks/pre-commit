@@ -1,0 +1,6 @@
+#!/bin/sh
+set -e
+npm run -s format:check
+npm run -s lint
+npm run -s typecheck
+output=$(npm test --silent 2>&1) || { printf '%s\n' "$output"; exit 1; }
