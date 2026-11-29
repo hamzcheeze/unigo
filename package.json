@@ -7,23 +7,32 @@
     "build": "next build",
     "start": "next start --hostname 0.0.0.0",
     "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "test": "tsx --test tests/*.test.ts",
-    "test:coverage": "node --import tsx --test --experimental-test-coverage --test-coverage-include='src/**' tests/*.test.ts"
+    "test:coverage": "node --import tsx --test --experimental-test-coverage --test-coverage-include='src/**' tests/*.test.ts",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run test:coverage"
   },
   "dependencies": {
+    "@supabase/supabase-js": "2.119.0",
+    "leaflet": "1.9.4",
     "next": "16.4.5",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "@supabase/supabase-js": "2.119.0",
-    "leaflet": "1.9.4",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "typescript": "7.0.2",
+    "@types/leaflet": "1.9.22",
     "@types/node": "26.6.6",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
-    "@types/leaflet": "1.9.22",
-    "tsx": "4.23.15"
+    "@typescript/native": "npm:typescript@7.0.2",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.4.5",
+    "eslint-config-prettier": "10.1.9",
+    "prettier": "3.10.1",
+    "tsx": "4.23.15",
+    "typescript": "npm:@typescript/typescript6@6.0.2"
   }
 }
