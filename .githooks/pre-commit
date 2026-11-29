@@ -3,4 +3,4 @@ set -e
 npm run -s format:check
 npm run -s lint
 npm run -s typecheck
-npm test --silent
+output=$(npm test --silent 2>&1) || { printf '%s\n' "$output"; exit 1; }
